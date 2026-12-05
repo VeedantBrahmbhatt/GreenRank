@@ -204,7 +204,8 @@ const FRAMEABLE=/(^|\.)(wikipedia\.org|wikimedia\.org|wiktionary\.org|lowtechmag
 const readerC=new Map();
 function reader(url){
   if(readerC.has(url))return readerC.get(url);
-  const p=fetch('https://r.jina.ai/'+url,{headers:{'X-Return-Format':'markdown','X-Remove-Selector':'header,nav,footer,aside,[role=navigation],[role=banner],.cookie,#cookie-banner'},signal:T(30000)}).then(r=>{if(!r.ok)throw new Error('reader '+r.status);return r.text()}).then(txt=>{
+  const hd={'X-Return-Format':'markdown','X-Remove-Selector':'header,nav,footer,aside,[role=navigation],[role=banner],.cookie,#cookie-banner'};if(settings.jinaKey)hd.Authorization='Bearer '+settings.jinaKey;
+  const p=fetch('https://r.jina.ai/'+url,{headers:hd,signal:T(30000)}).then(r=>{if(!r.ok)throw new Error(r.status===403||r.status===401?'key':'reader '+r.status);return r.text()}).then(txt=>{
     const title=(txt.match(/^Title:\s*(.*)$/m)||[])[1]||hostOf(url);
     const i=txt.indexOf('Markdown Content:');const md=i>=0?txt.slice(i+17):txt;
     return {title,md,bytes:new Blob([txt]).size};
@@ -262,7 +263,7 @@ function load(t){
           if(settings.mode==='greenest'){const s=document.createElement('span');s.className='noimg';s.textContent=img.alt?'Image: '+img.alt:'Image hidden';img.replaceWith(s)}
           else{try{img.src=new URL(img.getAttribute('src'),url).href}catch(e){}img.loading='lazy';img.referrerPolicy='no-referrer'}}
         chrome();
-      }).catch(()=>{if(cur(t)===url)art.innerHTML=`<p class="rload">Couldn't make a reader copy of this page right now.</p><p><button class="btn2" data-vm="full">Show the full site instead</button></p>`});
+      }).catch(err=>{if(cur(t)===url)art.innerHTML=`<p class="rload">${err.message==='key'&&!settings.jinaKey?'This site only allows reader copies with a free reader key. <button class="lk" data-open="gr://settings">Add one in Settings</button>.':'Couldn\'t make a reader copy of this page right now.'}</p><p><button class="btn2" data-vm="full">Show the full site instead</button></p>`});
     }
     panes.get(t.id).addEventListener('click',e=>{const b=e.target.closest('[data-vm]');if(b){e.stopPropagation();t.vmode=b.dataset.vm;t.noHist=true;load(t);chrome()}});
   }else{
@@ -360,12 +361,15 @@ function pSet(t,p){
   p.innerHTML=`<div class="w"><div class="ph-head"><h1 class="serif">Settings</h1><p>Keys are saved only in this browser and sent only to the service they belong to.</p></div>
    <h2 class="sub">Page weight</h2><p>Adds grams of CO₂ and an A+ to F grade to every result. Get a free Google PageSpeed key from the <a href="https://developers.google.com/speed/docs/insights/v5/get-started#APIKey" target="_blank" rel="noopener">get-started page</a> ("Get a Key") and paste it here. The first check of a page takes 10 to 20 seconds, then it's remembered for 30 days.</p>
    <form class="field" id="f1"><input type="password" name="k" placeholder="${settings.psiKey?'Key saved. Paste a new one to replace it.':'PageSpeed API key'}" aria-label="PageSpeed API key"><button class="btn">Save</button>${settings.psiKey?'<button type="button" class="btn2" id="rm1">Remove</button>':''}</form>
+   <h2 class="sub">Reader view (optional)</h2><p>Pages that refuse to open inside GreenRank are shown as a lighter reader copy made by Jina Reader. A few big sites only allow that with a key. Get a free one at <a href="https://jina.ai/reader" target="_blank" rel="noopener">jina.ai/reader</a>.</p>
+   <form class="field" id="f3"><input type="password" name="k" placeholder="${settings.jinaKey?'Key saved':'Jina Reader API key'}" aria-label="Jina Reader API key"><button class="btn">Save</button></form>
    <h2 class="sub">Marginalia search (optional)</h2><p>Without a key GreenRank uses Marginalia's shared key, which is often busy. Wikipedia and Hacker News results work either way.</p>
    <form class="field" id="f2"><input type="password" name="k" placeholder="${settings.margKey?'Key saved':'Marginalia API key'}" aria-label="Marginalia API key"><button class="btn">Save</button></form>
    <h2 class="sub">How carbon is estimated</h2><p>CO₂ per visit = data transferred × 0.300 kWh per GB (0.245 on a green host) × 494 g per kWh, a simplified Sustainable Web Design v4 model. Green hosting comes from the Green Web Foundation. These are estimates, not audits.</p>
    <p style="margin-bottom:40px"><button class="btn2" id="wipe">Clear cached carbon data</button></p></div>`;
   p.querySelector('#f1').onsubmit=e=>{e.preventDefault();const v=e.target.k.value.trim();if(v){settings.psiKey=v;LS.set('settings',settings);load(t)}};
   p.querySelector('#rm1')?.addEventListener('click',()=>{settings.psiKey='';LS.set('settings',settings);load(t)});
+  p.querySelector('#f3').onsubmit=e=>{e.preventDefault();settings.jinaKey=e.target.k.value.trim();LS.set('settings',settings);readerC.clear();load(t)};
   p.querySelector('#f2').onsubmit=e=>{e.preventDefault();settings.margKey=e.target.k.value.trim();LS.set('settings',settings);load(t)};
   p.querySelector('#wipe').onclick=e=>{for(const k in greenC)delete greenC[k];for(const k in weightC)delete weightC[k];LS.set('green',{});LS.set('weight',{});e.target.textContent='Cleared'};
 }
