@@ -4,6 +4,7 @@
 <meta name="description" content="Search the web. Browse lighter. A browser and search engine that ranks the web by relevance and carbon footprint.">
 <meta name="theme-color" content="#24473a">
 <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js" defer></script><script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -91,6 +92,15 @@ button{font:inherit;color:inherit;background:none;border:0;border-radius:10px;cu
 .gA{background:#2f7a4f}.gB{background:#8a7a00}.gC{background:#a86400}.gD{background:#b5361a}
 @keyframes p{to{opacity:.45}}
 details.why{margin:6px 0 30px;font-size:14px;color:var(--mut)}details.why summary{cursor:pointer;font-weight:600;color:var(--deep);min-height:32px}
+.lk{color:var(--deep);font-weight:600;text-decoration:underline;padding:0;font-size:13px}
+.reader{padding-top:26px;padding-bottom:60px;font:18px/1.7 Newsreader,Georgia,serif;color:#24302a;max-width:720px}
+.reader h1{font-size:clamp(30px,4vw,44px);line-height:1.1;margin:10px 0 18px;color:#17241e}
+.reader h2,.reader h3{font-family:Newsreader,Georgia,serif;font-weight:500;line-height:1.2;margin:1.4em 0 .4em}
+.reader img{max-width:100%;height:auto;border-radius:10px}.reader a{color:var(--leaf)}
+.reader pre{overflow-x:auto;background:var(--field);padding:12px;border-radius:10px;font-size:14px}.reader code{font-size:.9em}
+.reader table{border-collapse:collapse;display:block;overflow-x:auto;font-size:15px}.reader td,.reader th{border:1px solid var(--line);padding:6px 8px}
+.reader .site{font:13px Inter,system-ui,sans-serif}.rload{color:var(--mut);font:16px Inter,system-ui,sans-serif}
+.noimg{display:inline-block;font:13px Inter,system-ui,sans-serif;color:var(--mut);background:var(--grey);border-radius:8px;padding:4px 10px;margin:4px 0}
 /* internal pages */
 .ph-head{padding:44px 0 18px}.ph-head h1{font-size:clamp(36px,5vw,56px);margin:0 0 8px;color:#17241e}.ph-head p{color:var(--mut);margin:0}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:18px 0}
@@ -165,21 +175,41 @@ async function carbon(url){
 /* ---------- search: Wikipedia + Hacker News + Marginalia, all callable from a static page ---------- */
 const strip=s=>String(s||'').replace(/<[^>]+>/g,'').replace(/&quot;/g,'"').replace(/&amp;/g,'&').replace(/&#0?39;/g,"'");
 const T=ms=>AbortSignal.timeout?AbortSignal.timeout(ms):undefined;
+const ago=ts=>{const d=(Date.now()-ts)/864e5;return d<1?'today':d<2?'yesterday':d<30?Math.floor(d)+' days ago':d<365?Math.floor(d/30)+' months ago':Math.floor(d/365)+(d<730?' year ago':' years ago')};
 async function search(q){
+  const since=Math.floor(Date.now()/1000)-548*86400; // last 18 months
+  const hn=(extra,n)=>fetch('https://hn.algolia.com/api/v1/search?tags=story&hitsPerPage='+n+'&query='+encodeURIComponent(q)+extra,{signal:T(8000)}).then(r=>r.json())
+      .then(j=>(j.hits||[]).filter(h=>h.url&&h.points>2).map(h=>({url:h.url,title:strip(h.title),snippet:`${h.points} points on Hacker News · ${hostOf(h.url).replace(/^www\./,'')}`,source:'Hacker News',date:h.created_at_i*1000})));
   const src=[
-    fetch('https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=8&format=json&origin=*&srsearch='+encodeURIComponent(q),{signal:T(8000)}).then(r=>r.json())
-      .then(j=>(j.query?.search||[]).map(x=>({url:'https://en.wikipedia.org/wiki/'+encodeURIComponent(x.title.replace(/ /g,'_')),title:x.title+' - Wikipedia',snippet:strip(x.snippet)+'…',source:'Wikipedia'}))),
+    hn('&numericFilters=created_at_i>'+since,16),
+    fetch('https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=8&srprop=snippet|timestamp&format=json&origin=*&srsearch='+encodeURIComponent(q),{signal:T(8000)}).then(r=>r.json())
+      .then(j=>(j.query?.search||[]).map(x=>({url:'https://en.wikipedia.org/wiki/'+encodeURIComponent(x.title.replace(/ /g,'_')),title:x.title+' - Wikipedia',snippet:strip(x.snippet)+'…',source:'Wikipedia',updated:Date.parse(x.timestamp)}))),
     fetch('https://api2.marginalia-search.com/search?count=12&query='+encodeURIComponent(q),{headers:{'API-Key':settings.margKey||'public'},signal:T(8000)}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})
       .then(j=>(j.results||[]).map(x=>({url:x.url,title:strip(x.title||x.url),snippet:strip(x.description),source:'Marginalia'}))),
-    fetch('https://hn.algolia.com/api/v1/search?tags=story&hitsPerPage=20&query='+encodeURIComponent(q),{signal:T(8000)}).then(r=>r.json())
-      .then(j=>(j.hits||[]).filter(h=>h.url&&h.points>2).map(h=>({url:h.url,title:strip(h.title),snippet:`Discussed on Hacker News · ${h.points} points · ${hostOf(h.url)}`,source:'Hacker News'})))
+    hn('',6)
   ];
   const got=await Promise.allSettled(src),lists=got.map(p=>p.status==='fulfilled'?p.value:[]);
-  const failed=['Wikipedia','Marginalia','Hacker News'].filter((n,i)=>got[i].status!=='fulfilled');
+  const failed=[...new Set(['Hacker News','Wikipedia','Marginalia','Hacker News'].filter((n,i)=>got[i].status!=='fulfilled'))];
   const seen=new Set(),out=[];
   for(let i=0;i<20;i++)for(const l of lists){const x=l[i];if(x&&!seen.has(x.url)){seen.add(x.url);out.push(x)}}
-  const n=Math.min(out.length,24);
-  return {failed,results:out.slice(0,24).map((x,i)=>({...x,rel:1-i/n,i}))};
+  const L=out.slice(0,24),n=L.length;
+  // relevance from source order, then favour fresh news: a 2023 story loses ~half its weight, reference pages stay steady
+  L.forEach((x,i)=>{const base=1-i/n;x.rel=x.date?base*(0.5+0.5*Math.exp(-(Date.now()-x.date)/864e5/365)):base*0.85});
+  L.sort((a,b)=>b.rel-a.rel);const top=L[0]?.rel||1;
+  return {failed,results:L.map((x,i)=>({...x,rel:x.rel/top,i}))};
+}
+
+/* ---------- reader view (text-first copy of any page, via the Jina Reader service) ---------- */
+const FRAMEABLE=/(^|\.)(wikipedia\.org|wikimedia\.org|wiktionary\.org|lowtechmagazine\.com|example\.com)$/i;
+const readerC=new Map();
+function reader(url){
+  if(readerC.has(url))return readerC.get(url);
+  const p=fetch('https://r.jina.ai/'+url,{headers:{'X-Return-Format':'markdown'},signal:T(30000)}).then(r=>{if(!r.ok)throw new Error('reader '+r.status);return r.text()}).then(txt=>{
+    const title=(txt.match(/^Title:\s*(.*)$/m)||[])[1]||hostOf(url);
+    const i=txt.indexOf('Markdown Content:');const md=i>=0?txt.slice(i+17):txt;
+    return {title,md,bytes:new Blob([txt]).size};
+  });
+  readerC.set(url,p);p.catch(()=>readerC.delete(url));return p;
 }
 
 /* ---------- tabs ---------- */
@@ -205,11 +235,35 @@ function addHistory(url,title){if(url===HOME||/^gr:\/\/(history|settings|bookmar
 function load(t){
   const url=cur(t);t.carbon=null;
   if(isExt(url)){
-    const p=pane(t,true);t.title=hostOf(url).replace(/^www\./,'');
-    p.innerHTML=`<div class="xbar"><span>Some sites won't open inside another page. If this one stays blank:</span><a href="${esc(url)}" target="_blank" rel="noopener">open ${esc(hostOf(url))} in a new tab ↗</a></div>
-      <iframe src="${esc(url)}" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" title="${esc(url)}"></iframe>`;
-    addHistory(url,t.title);const h=history[0];
+    const host=hostOf(url);
+    if(t.vurl!==url){t.vurl=url;t.vmode=FRAMEABLE.test(host)?'full':'reader'}
+    t.title=host.replace(/^www\./,'');
+    if(!t.noHist)addHistory(url,t.title);t.noHist=false;
+    const h=history[0];
     carbon(url).then(c=>{if(cur(t)!==url)return;t.carbon=c;if(c.ok&&h&&h.url===url){h.grams=c.grams;h.grade=c.grade;LS.set('history',history)}chrome()});
+    if(t.vmode==='full'){
+      const p=pane(t,true);
+      p.innerHTML=`<div class="xbar"><span>Full site. If it stays blank, ${esc(host)} doesn't allow being shown inside other pages.</span><button class="lk" data-vm="reader">Switch to reader view</button></div>
+        <iframe src="${esc(url)}" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms" title="${esc(url)}"></iframe>`;
+    }else{
+      const p=pane(t,false);
+      p.innerHTML=`<div class="xbar" style="position:sticky;top:0;z-index:2"><span>Reader view: a lighter, text-first copy of ${esc(host)}<span class="rb"></span>.</span><button class="lk" data-vm="full">Show full site</button></div>
+        <article class="reader w"><p class="rload">Loading a lighter version of this page…</p></article>`;
+      const art=p.querySelector('article');
+      reader(url).then(r=>{
+        if(cur(t)!==url)return;
+        t.title=r.title;const hh=history.find(x=>x.url===url);if(hh){hh.title=r.title;LS.set('history',history)}
+        p.querySelector('.rb').textContent=` (${Math.max(1,Math.round(r.bytes/1024))} KB${settings.mode==='greenest'?', images off in Eco Mode':''})`;
+        const html=window.marked?marked.parse(r.md):'<pre>'+esc(r.md)+'</pre>';
+        art.innerHTML=`<div class="site"><img src="${esc(fav(url))}" alt="">${esc(host)}</div><h1 class="serif">${esc(r.title)}</h1>`+(window.DOMPurify?DOMPurify.sanitize(html):esc(r.md));
+        for(const a of art.querySelectorAll('a[href]')){try{a.href=new URL(a.getAttribute('href'),url).href}catch(e){a.removeAttribute('href')}}
+        for(const img of art.querySelectorAll('img')){if(img.closest('.site'))continue;
+          if(settings.mode==='greenest'){const s=document.createElement('span');s.className='noimg';s.textContent=img.alt?'Image: '+img.alt:'Image hidden';img.replaceWith(s)}
+          else{try{img.src=new URL(img.getAttribute('src'),url).href}catch(e){}img.loading='lazy';img.referrerPolicy='no-referrer'}}
+        chrome();
+      }).catch(()=>{if(cur(t)===url)art.innerHTML=`<p class="rload">Couldn't make a reader copy of this page right now.</p><p><button class="btn2" data-vm="full">Show the full site instead</button></p>`});
+    }
+    panes.get(t.id).addEventListener('click',e=>{const b=e.target.closest('[data-vm]');if(b){e.stopPropagation();t.vmode=b.dataset.vm;t.noHist=true;load(t);chrome()}});
   }else{
     const u=new URL(url.replace('gr://','https://gr.local/'));
     const page=u.pathname.replace(/\//g,'')||'newtab';
@@ -252,7 +306,7 @@ function pResults(t,p,q){
    <div class="w"><div class="mode"><div class="seg" role="group" aria-label="Ranking">${modes.map(([k,l])=>`<button type="button" data-m="${k}" aria-pressed="${settings.mode===k}">${l}</button>`).join('')}</div><span class="count">Searching…</span></div>
    ${settings.psiKey?'':'<div class="note">Hosting is checked live for every result. To also see grams of CO₂ per visit, <button data-open="gr://settings">add a free page-weight key</button>.</div>'}
    <ol class="res"></ol>
-   <details class="why"><summary>How results are ordered</summary><p>Results start in the order the search sources rank them by relevance. GreenRank then checks each site's hosting with the Green Web Foundation (and its page weight, if you added a key) and gives lower-carbon sites a lift. "Most relevant" barely moves anything, "Greenest" lets green sites climb the most. Eco Mode switches to Greenest.</p></details></div>`;
+   <details class="why"><summary>How results are ordered</summary><p>Results start in the order the search sources rank them by relevance, with recent stories favoured over old ones. GreenRank then checks each site's hosting with the Green Web Foundation (and its page weight, if you added a key) and gives lower-carbon sites a lift. "Most relevant" barely moves anything, "Greenest" lets green sites climb the most. Eco Mode switches to Greenest.</p></details></div>`;
   wireSearch(t,p);
   const out=p.querySelector('ol'),count=p.querySelector('.count'),url=cur(t);let R=[],failed=[];
   const render=()=>{
@@ -260,7 +314,7 @@ function pResults(t,p,q){
     const L=[...R].sort((x,y)=>y.sc-x.sc);
     const prev=new Map([...out.children].map(li=>[li.dataset.u,li.getBoundingClientRect().top]));
     out.innerHTML=L.map((r,i)=>{const lift=r.i-i;
-      return `<li class="card" data-u="${esc(r.url)}"><div class="site"><img src="${esc(fav(r.url))}" alt="" loading="lazy">${esc(hostOf(r.url).replace(/^www\./,''))} · ${esc(r.source)}</div>
+      return `<li class="card" data-u="${esc(r.url)}"><div class="site"><img src="${esc(fav(r.url))}" alt="" loading="lazy">${esc(hostOf(r.url).replace(/^www\./,''))} · ${esc(r.source)}${r.date?' · '+ago(r.date):''}</div>
       <a class="t" href="${esc(r.url)}">${esc(r.title)}</a><p>${esc(r.snippet)}</p>
       <div class="tags">${hostTag(r.c)}${lift>=2&&r.c&&r.c.score>0.3?'<span class="tag up">↑ moved up for lower carbon</span>':''}</div></li>`}).join('')
       ||`<li class="card">${R.length?'':'No results. Try different words.'}</li>`;
