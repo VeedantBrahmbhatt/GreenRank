@@ -3,6 +3,16 @@
   "version": "0.1.0",
   "description": "Search re-ranked by relevance and website carbon footprint",
   "main": "server.js",
-  "engines": { "node": ">=18" },
-  "scripts": { "start": "node server.js" }
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "ipaddr.js": "^2.5.0",
+    "zod": "^4.6.7"
+  }
 }
