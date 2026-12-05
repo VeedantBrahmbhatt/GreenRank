@@ -394,7 +394,7 @@ $('tabs').addEventListener('mousedown',e=>{const tb=e.target.closest('.tab');if(
 $('tabs').addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(x)closeTab(+x.dataset.x)});
 $('plus').onclick=()=>newTab();
 $('back').onclick=()=>go(active(),-1);$('fwd').onclick=()=>go(active(),1);$('rel').onclick=()=>load(active());$('home').onclick=()=>navigate(active(),HOME);
-$('omni').onsubmit=e=>{e.preventDefault();editing=false;$('addr').blur();navigate(active(),toUrl($('addr').value))};
+$('omni').onsubmit=e=>{e.preventDefault();const v=$('addr').value;editing=false;$('addr').blur();navigate(active(),toUrl(v))};
 $('addr').onfocus=()=>{editing=true;setTimeout(()=>$('addr').select(),0)};$('addr').onblur=()=>{editing=false;chrome()};
 $('addr').onkeydown=e=>{if(e.key==='Escape'){editing=false;$('addr').blur()}};
 function toggleBookmark(){const t=active(),u=cur(t);if(!isExt(u))return;const i=bookmarks.findIndex(b=>b.url===u);if(i>=0)bookmarks.splice(i,1);else bookmarks.push({url:u,title:t.title||u});LS.set('bookmarks2',bookmarks);chrome()}
