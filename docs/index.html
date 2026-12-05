@@ -221,7 +221,7 @@ function pNew(t,p,qs){
     out.innerHTML=L.map((r,i)=>{const c=r.c,mv=r.i-i;
       const meta=!c?'<span>checking…</span>':c.ok?`<span>${c.grams.toFixed(3)} g CO₂ per visit</span><span>${(c.bytes/1e6).toFixed(2)} MB</span>`:'';
       const host=c?(c.green===true?`<span>🌱 green host${c.by?' · '+esc(c.by):''}</span>`:c.green===false?'<span>host not verified green</span>':'<span>host unknown</span>'):'';
-      return `<li data-u="${esc(r.url)}"><div class="badge ${gcls(c&&c.grade)}${c?'':' pend'}" title="${c&&c.ok?'Carbon grade':'Green-host check'}">${c?(c.grade||'?'):'…'}</div><div>
+      return `<li data-u="${esc(r.url)}"><div class="badge ${gcls(c&&c.grade)}${c?'':' pend'}" title="${c&&c.ok?'Carbon grade':'Green-host check'}">${c?(c.grade||'–'):'…'}</div><div>
       <a class="t" href="${esc(r.url)}">${esc(r.title)}</a><div class="u">${esc(r.url)}</div><p class="s">${esc(r.snippet)}</p>
       <div class="m">${meta}${host}<span class="${mv>0?'up':mv<0?'dn':''}">${mv>0?'▲ '+mv:mv<0?'▼ '+(-mv):'same rank'}</span><span>score ${r.sc.toFixed(2)}</span><span>${esc(r.source)}</span></div></div></li>`}).join('')
       ||`<li class="sm" style="color:var(--mut)">${R.length?'No results on verified green hosts.':'No results. Try other words.'}</li>`;
@@ -297,7 +297,7 @@ function chrome(){
   const bk=bookmarks.some(b=>b.url===u);$('star').textContent=bk?'★':'☆';$('star').classList.toggle('on',bk);
   const c=t.carbon;
   if(isExt(u)){
-    $('mg').className=gcls(c&&c.grade);$('mg').textContent=c?(c.grade||'?'):'…';
+    $('mg').className=gcls(c&&c.grade);$('mg').textContent=c?(c.grade||'–'):'…';
     $('mt').innerHTML=!c?'<small>Checking…</small>':c.ok?`${c.grams.toFixed(3)} g CO₂ <small>· ${(c.bytes/1e6).toFixed(2)} MB${c.green?' · 🌱':''}</small>`:`<small>${c.green===true?'🌱 Green host':c.green===false?'Grey host':'Host unknown'}${settings.psiKey?' · weighing…':' · no page weight'}</small>`;
     $('meter').title=c?`${hostOf(u)}\n${c.green===true?'Green host'+(c.by?' ('+c.by+')':''):c.green===false?'Not verified green':'Host unknown'}${c.ok?'\n'+(c.bytes/1e6).toFixed(2)+' MB per visit, '+c.grams.toFixed(3)+' g CO₂':''}`:'Checking…';
   }else{$('mg').className='';$('mg').textContent='–';$('mt').innerHTML=`<small>Today ${todayGrams().toFixed(2)} g CO₂</small>`;$('meter').title='Open your carbon report'}
