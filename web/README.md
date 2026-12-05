@@ -15,13 +15,17 @@ Open `http://localhost:3000` for the website. The Streamable HTTP MCP endpoint i
 
 GreenRank uses Hacker News, Wikipedia and Marginalia by default, and favours recent stories over old ones. Set `BRAVE_API_KEY` on the server to use Brave Search, or set `MARGINALIA_KEY` to use your own Marginalia key.
 
-## Host on Hugging Face Spaces
+## Host for free on Render
 
-`web/Dockerfile` runs the server on port 7860, and `.github/workflows/deploy-hf-space.yml` pushes `web/` to a Docker Space on every push to `main`. One-time setup: create a Docker Space, create a Hugging Face access token with write access, then in this GitHub repo add the secret `HF_TOKEN` and the variable `HF_SPACE` (for example `yourname/greenrank`). Search keys go in the Space's own secrets, never in the repo.
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/VeedantBrahmbhatt/GreenRank)
+
+`render.yaml` at the repo root defines a free web service rooted at `web/`. Render redeploys on every push to `main`. Free instances sleep after 15 idle minutes and take about a minute to wake. Add `BRAVE_API_KEY` or `MARGINALIA_KEY` in the Render dashboard if you have them, never in the repo.
+
+A Docker setup (`web/Dockerfile`) and a manual Hugging Face workflow are included for other container hosts.
 
 ## Add GreenRank to ChatGPT
 
-1. Deploy the `web` service to an HTTPS host. For a Render Blueprint, use `web/render.yaml` as the Blueprint Path. It sets `web` as the service root, runs `npm ci` and `npm start`, and checks `/health`. Configure any search provider keys as host environment variables.
+1. Deploy the `web` service to an HTTPS host. The repo-root `render.yaml` Blueprint sets `web` as the service root, runs `npm ci` and `npm start`, and checks `/health`. Configure any search provider keys as host environment variables.
 2. In ChatGPT on the web, open **Plugins → + → Add custom MCP server**. Enter **GreenRank** as the name and `https://<your-host>/mcp` as the server URL. Choose **No authentication**. Custom MCP connections depend on your account and workspace permissions. [ChatGPT setup guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
 3. Create the connection and confirm that ChatGPT discovers the read-only `search` tool. Select or mention GreenRank in a chat and try “Use GreenRank to find three lower-carbon sources about repairing a bicycle, and cite the links.”
 

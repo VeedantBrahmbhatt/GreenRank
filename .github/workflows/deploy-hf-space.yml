@@ -1,9 +1,7 @@
 name: Deploy server to Hugging Face Space
 
+# Manual only: Hugging Face now charges for Docker Spaces on free accounts. Render (render.yaml) is the free host.
 on:
-  push:
-    branches: [main]
-    paths: ['web/**', '.github/workflows/deploy-hf-space.yml']
   workflow_dispatch:
 
 jobs:
