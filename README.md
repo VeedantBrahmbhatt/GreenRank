@@ -17,6 +17,7 @@ Keys: copy `.env.example` to `.env` and add `BRAVE_API_KEY` for full-web results
 
 ## Web version
 
+`web/` hosts the search engine and the GreenRank connector for ChatGPT. Run `cd web && npm ci && npm start`, then open http://localhost:3000. The connector uses the same server at `/mcp`. See the [web README](web/README.md) for deployment and ChatGPT setup.
 `web/` holds a server-hosted version of the search engine (Node, no dependencies): `cd web && node server.js`, then open http://localhost:3000. It includes `render.yaml` for one-click hosting on Render. Set `BRAVE_API_KEY` there as an environment variable, never in the code.
 
 ## GitHub Pages version (`docs/`)
