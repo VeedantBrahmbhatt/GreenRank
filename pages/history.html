@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>History and carbon report</title><link rel="stylesheet" href="style.css">
+<style>
+header{background:var(--v);color:#141414;padding:28px 0 22px}header h1{font-size:clamp(34px,5vw,52px)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-top:14px}
+.kpis div{background:rgba(255,255,255,.8);border-radius:12px;padding:12px 14px}.kpis b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.bars{margin:22px 0}.bar{display:grid;grid-template-columns:6.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.bar i{display:block;height:12px;border-radius:6px;background:var(--v)}.bar .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 8px}.tools input{flex:1 1 260px}
+h2{font-size:22px;margin-top:22px}
+.row{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.row .badge{width:34px;height:34px;font-size:13px;border-radius:8px}
+.row a{font-weight:600;text-decoration:none;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row a:hover{text-decoration:underline}
+.row .u{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .tm{font-size:13px;color:var(--mut);width:4.5em;flex:none;font-variant-numeric:tabular-nums}
+.row .del{min-height:32px;padding:0 10px;border-color:var(--line);font-size:13px}
+.row>div{flex:1}
+</style></head><body>
+<header><div class="w"><h1>Your browsing footprint</h1><div class="kpis" id="k"></div></div></header>
+<div class="w">
+ <div class="bars" id="bars"></div>
+ <div class="tools"><input type="search" id="f" placeholder="Search history" aria-label="Search history"><button id="clr">Clear all history</button></div>
+ <div id="list"></div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cls=g=>!g?'gQ':g[0]==='A'?'gA':g==='B'?'gB':g==='C'?'gC':'gD';
+let H=[],armed=false;
+const day=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
+function kpis(s){
+  const today=day(Date.now()),wk=today-6*864e5;
+  const sum=a=>a.reduce((x,h)=>x+(h.grams||0),0);
+  const tH=H.filter(h=>h.at>=today),wH=H.filter(h=>h.at>=wk),m=wH.filter(h=>h.grams!=null);
+  const avg=m.length?sum(m)/m.length:0;
+  $('k').innerHTML=`<div>Today<b>${sum(tH).toFixed(2)} g</b>CO₂ over ${tH.length} pages</div><div>Last 7 days<b>${sum(wH).toFixed(2)} g</b>CO₂</div><div>Average page<b>${avg.toFixed(3)} g</b>last 7 days</div><div>This session<b>${s.sessionGrams.toFixed(2)} g</b>live, all tabs</div>`;
+  const by={};for(const h of wH){if(h.grams==null)continue;let host;try{host=new URL(h.url).hostname}catch(e){continue}by[host]=(by[host]||0)+h.grams}
+  const top=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,6),max=top[0]?top[0][1]:1;
+  $('bars').innerHTML=top.length?'<h2>Heaviest sites this week</h2>'+top.map(([h,g])=>`<div class="bar"><span title="${esc(h)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(h)}</span><span><i style="width:${(g/max*100).toFixed(1)}%"></i></span><span class="n">${g.toFixed(2)} g</span></div>`).join(''):'<p class="mut">Browse a few sites and their footprint will appear here.</p>';
+}
+function list(){
+  const q=$('f').value.toLowerCase(),L=H.filter(h=>!q||(h.title+' '+h.url).toLowerCase().includes(q));
+  let html='',cur=null;
+  for(const h of L.slice(0,800)){const d=day(h.at);if(d!==cur){cur=d;html+=`<h2>${new Date(d).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h2>`}
+    html+=`<div class="row"><span class="tm">${new Date(h.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</span><span class="badge ${cls(h.grade)}">${esc(h.grade||'–')}</span>
+    <div><a href="${esc(h.url)}">${esc(h.title||h.url)}</a><div class="u">${esc(h.url)}${h.grams!=null?' · '+h.grams.toFixed(3)+' g':''}</div></div><button class="del" data-at="${h.at}">Remove</button></div>`}
+  $('list').innerHTML=html||'<p class="mut">No history yet.</p>';
+}
+async function load(){H=await gr.history();kpis(await gr.stats());list()}
+$('f').addEventListener('input',list);
+$('list').addEventListener('click',async e=>{const b=e.target.closest('[data-at]');if(b){await gr.deleteHistory(+b.dataset.at);load()}});
+$('clr').onclick=async()=>{if(!armed){armed=true;$('clr').textContent='Click again to clear everything';setTimeout(()=>{armed=false;$('clr').textContent='Clear all history'},3000);return}await gr.clearHistory();armed=false;$('clr').textContent='Clear all history';load()};
+load();
+}
+</script></body></html>

@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Bookmarks</title><link rel="stylesheet" href="style.css">
+<style>header{background:var(--v);color:#141414;padding:28px 0 22px}header h1{font-size:clamp(34px,5vw,52px)}
+.row{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.row img,.row .ph{width:20px;height:20px;border-radius:4px;background:var(--line)}
+.row a{font-weight:600;text-decoration:none}.row a:hover{text-decoration:underline}.row .u{font-size:13px;color:var(--mut);overflow-wrap:anywhere}.row>div{flex:1}</style></head><body>
+<header><div class="w"><h1>Bookmarks</h1><p>Add with ★ in the address bar or ⌘D. Right-click a bookmark in the bar to remove it.</p></div></header>
+<div class="w" id="l"></div>
+<script>
+{const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+gr.bookmarks().then(B=>{document.getElementById('l').innerHTML=B.map(b=>`<div class="row">${b.favicon?`<img src="${esc(b.favicon)}" alt="">`:'<span class="ph"></span>'}<div><a href="${esc(b.url)}">${esc(b.title)}</a><div class="u">${esc(b.url)}</div></div></div>`).join('')||'<p class="mut">No bookmarks yet.</p>'})}
+</script></body></html>

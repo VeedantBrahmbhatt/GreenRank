@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>New tab</title><link rel="stylesheet" href="style.css">
+<style>
+.hero{min-height:62vh;display:grid;place-content:center;text-align:center;padding:40px 20px;background:var(--v);color:#141414}
+.hero h1{font-size:clamp(44px,8vw,84px)}
+.hero p{margin:0 auto 22px;max-width:46ch}
+.hero form{display:flex;gap:8px;width:min(640px,90vw);margin:0 auto}
+.hero input{flex:1;background:#fff;color:#141414;border-color:#141414}
+.hero button{background:#141414;color:#fff;border-color:#141414}
+.tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:22px}
+.tiles a{display:block;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.75);text-decoration:none;font-size:14px;color:#141414}
+.stat{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:center;padding:18px;font-size:14px}
+.stat b{font-size:18px}
+/* results mode */
+body.r .hero{min-height:0;display:block;text-align:left;padding:16px 0}
+body.r .hero h1,body.r .hero p,body.r .tiles{display:none}
+body.r .hero form{width:auto;max-width:860px;padding:0 20px}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:14px 0;border-bottom:1px solid var(--line);font-size:14px;font-weight:600}
+.ctl input[type=range]{flex:1 1 180px;accent-color:var(--v)}
+.sum{font-size:13px;color:var(--mut);padding:10px 0;display:flex;flex-wrap:wrap;gap:4px 18px}.sum b{color:var(--ink)}
+ol{list-style:none;margin:0;padding:0}
+li{display:flex;gap:14px;padding:16px 0;border-bottom:1px solid var(--line);background:var(--bg)}
+li .t{font-size:18px;font-weight:600;text-decoration:none}li .t:hover{text-decoration:underline;color:var(--v)}
+.u{font-size:13px;color:#1d7a44;overflow-wrap:anywhere}
+.s{margin:4px 0}
+.m{font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:2px 14px}.m span{white-space:nowrap}
+.up{color:#1d7a44;font-weight:600}.dn{color:#b5361a;font-weight:600}
+#results{display:none}body.r #results{display:block}body.r .stat{display:none}
+details{margin:26px 0 50px;font-size:14px;color:var(--mut)}summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:32px}
+.key{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.key input{flex:1 1 240px;min-height:40px}
+</style></head><body>
+<section class="hero">
+ <h1>GreenRank</h1>
+ <p>Search the web. Results are ranked by relevance and by how much carbon each site costs to visit.</p>
+ <form id="f"><input type="search" id="q" placeholder="Search anything" aria-label="Search" autofocus><button class="pri">Search</button></form>
+ <div class="tiles" id="tiles"></div>
+</section>
+<div class="stat w" id="stat"></div>
+<div id="results"><div class="w">
+ <div class="ctl"><label for="a">Relevance</label><input type="range" id="a" min="0" max="1" step="0.05" value="0.6"><label for="a">Low carbon</label>
+  <label><input type="checkbox" id="go"> Green hosts only</label></div>
+ <div class="sum" id="sum"></div>
+ <ol id="out"></ol>
+</div></div>
+<div class="w"><details id="set"><summary>Search settings and how ranking works</summary>
+<p>Results come from <span id="prov">Marginalia + Wikipedia</span>, up to 20 per search. Add a Brave Search API key for full-web results (paid, per search). The key is stored only on this computer.</p>
+<div class="key"><input type="password" id="key" placeholder="Brave Search API key" aria-label="Brave Search API key"><button id="ks">Save key</button></div>
+<p>Carbon per visit = GB transferred × (0.300 kWh/GB, minus 0.055 for a green host) × 494 g/kWh, a simplified Sustainable Web Design v4 model. Sites you have visited use bytes measured by this browser; others are estimated by downloading the page. Green hosting comes from the Green Web Foundation. Score = α × relevance + (1 − α) × e<sup>−grams/0.25</sup>. These are estimates, not audits.</p>
+</details></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cls=g=>!g?'gQ':g[0]==='A'?'gA':g==='B'?'gB':g==='C'?'gC':'gD';
+let R=[],run=0;
+try{const s=localStorage.getItem('alpha');if(s)$('a').value=s}catch(e){}
+['solar panels','learn python','vegan recipes','climate news','electric bikes'].forEach(t=>$('tiles').insertAdjacentHTML('beforeend',`<a href="?q=${encodeURIComponent(t)}">${esc(t)}</a>`));
+gr.stats().then(s=>{$('stat').innerHTML=`<span>This session <b>${s.sessionGrams.toFixed(2)} g</b> CO₂</span><span><b>${s.measuredSites}</b> sites measured by you</span><span>Lite mode <b>${s.lite?'on':'off'}</b></span>`});
+gr.settings().then(s=>{if(s.hasBraveKey){$('prov').textContent='Brave Search';$('key').placeholder='Brave key saved. Paste a new one to replace it.'}});
+$('ks').onclick=async()=>{const s=await gr.settings({braveKey:$('key').value});$('key').value='';$('prov').textContent=s.hasBraveKey?'Brave Search':'Marginalia + Wikipedia';$('ks').textContent='Saved'};
+const cs=r=>r.c&&r.c.ok?r.c.score:0.3;
+function render(){
+  const a=+$('a').value;
+  for(const r of R)r.sc=a*r.rel+(1-a)*cs(r);
+  let L=[...R].sort((x,y)=>y.sc-x.sc);
+  if($('go').checked)L=L.filter(r=>r.c&&r.c.green===true);
+  const prev=new Map([...$('out').children].map(li=>[li.dataset.u,li.getBoundingClientRect().top]));
+  $('out').innerHTML=L.map((r,i)=>{const c=r.c,g=c&&c.ok?c.grade:null,mv=r.i-i;
+    const meta=!c?'<span>measuring…</span>':!c.ok?'<span>could not measure</span>':`<span>${c.grams.toFixed(3)} g CO₂ per visit (${c.how})</span><span>${(c.bytes/1e6).toFixed(2)} MB</span>`;
+    const host=c&&c.green===true?`<span>🌱 green host${c.hostedBy?' · '+esc(c.hostedBy):''}</span>`:c&&c.green===false?'<span>host not verified green</span>':'';
+    return `<li data-u="${esc(r.url)}"><div class="badge ${cls(g)}${c?'':' pend'}">${c?(g||'?'):'…'}</div><div>
+     <a class="t" href="${esc(r.url)}">${esc(r.title)}</a><div class="u">${esc(r.url)}</div><p class="s">${esc(r.snippet)}</p>
+     <div class="m">${meta}${host}<span class="${mv>0?'up':mv<0?'dn':''}">${mv>0?'▲ '+mv:mv<0?'▼ '+(-mv):'same rank'}</span><span>score ${r.sc.toFixed(2)}</span><span>${esc(r.source)}</span></div></div></li>`}).join('')
+    ||`<li class="mut">${R.length?'No results on verified green hosts.':'No results. Try other words.'}</li>`;
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const li of $('out').children){const t=prev.get(li.dataset.u);if(t!=null){const d=t-li.getBoundingClientRect().top;if(d)li.animate([{transform:`translateY(${d}px)`},{transform:'none'}],{duration:350,easing:'ease-out'})}}
+  const ok=r=>r.c&&r.c.ok,avg=a=>a.length?a.reduce((s,r)=>s+r.c.grams,0)/a.length:0;
+  const t5=L.slice(0,5).filter(ok),b5=[...R].sort((x,y)=>x.i-y.i).slice(0,5).filter(ok);
+  $('sum').innerHTML=`<span><b>${R.length}</b> results from ${esc(R.prov||'')}</span><span><b>${R.filter(ok).length}</b> measured</span><span><b>${R.filter(r=>r.c&&r.c.green).length}</b> green hosts</span>`+
+    (t5.length&&b5.length?`<span>Top 5 average <b>${avg(t5).toFixed(3)} g</b> vs <b>${avg(b5).toFixed(3)} g</b> by relevance only</span>`:'');
+}
+async function go(q){
+  document.body.classList.add('r');document.title=q+' - GreenRank';$('q').value=q;
+  const id=++run;R=[];$('out').innerHTML='';$('sum').textContent='Searching…';
+  let j;try{j=await gr.search(q)}catch(e){$('sum').textContent='Search failed: '+e.message;return}
+  if(id!==run)return;
+  R=j.results.map((r,i)=>({...r,i,c:null}));R.prov=j.provider;render();
+  let k=0;const worker=async()=>{while(k<R.length&&id===run){const r=R[k++];try{r.c=await gr.carbon(r.url)}catch(e){r.c={ok:false}}if(id===run)render()}};
+  await Promise.all(Array.from({length:6},worker));
+}
+$('f').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(q)location.search='?q='+encodeURIComponent(q)});
+$('a').addEventListener('input',()=>{try{localStorage.setItem('alpha',$('a').value)}catch(e){}render()});
+$('go').addEventListener('change',render);
+const q0=new URLSearchParams(location.search).get('q');if(q0)go(q0);
+}
+</script></body></html>

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>GreenRank</title>
+<style>
+:root{color-scheme:light dark;--bar:light-dark(#ececec,#252525);--tb:light-dark(#fff,#333);--tab:light-dark(#dcdcdc,#2c2c2c);--ink:light-dark(#1d1d1d,#eee);--mut:light-dark(#666,#aaa);--line:light-dark(#d4d4d4,#444);--field:light-dark(#f1f1f1,#1f1f1f);--hov:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.1));--v:#ff4a1c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:112px;overflow:hidden;font:13px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--tb);user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;border-radius:8px;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--v);outline-offset:1px}
+/* Tab strip */
+#strip{height:38px;display:flex;align-items:flex-end;gap:2px;padding:0 8px 0 80px;background:var(--bar);-webkit-app-region:drag}
+body.win #strip{padding-left:8px}
+.tab{-webkit-app-region:no-drag;flex:0 1 220px;height:32px;display:flex;align-items:center;gap:7px;padding:0 6px 0 10px;border-radius:9px 9px 0 0;background:transparent;position:relative}
+.tab:hover{background:var(--hov)}
+.tab.on{background:var(--tb);box-shadow:0 -1px 0 var(--line)}
+.tab .fi{width:16px;height:16px;flex:none;border-radius:3px;object-fit:contain}
+.tab .ph{width:16px;height:16px;flex:none;border-radius:50%;background:var(--line)}
+.spin{width:14px;height:14px;flex:none;border:2px solid var(--line);border-top-color:var(--v);border-radius:50%;animation:s .8s linear infinite;margin:1px}
+@keyframes s{to{transform:rotate(360deg)}}
+.tab .tt{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab .gd{flex:none;font-size:10px;font-weight:700;color:#fff;border-radius:4px;padding:1px 4px}
+.tab .x{flex:none;width:20px;height:20px;border-radius:5px;display:grid;place-items:center;opacity:.6}
+.tab .x:hover{background:var(--hov);opacity:1}
+#plus{-webkit-app-region:no-drag;width:30px;height:30px;font-size:20px;margin-bottom:1px}
+#plus:hover{background:var(--hov)}
+/* Toolbar */
+#tool{height:44px;display:flex;align-items:center;gap:4px;padding:0 8px;border-bottom:1px solid var(--line)}
+.ib{width:34px;height:34px;display:grid;place-items:center;flex:none}
+.ib:hover:not(:disabled){background:var(--hov)}.ib:disabled{opacity:.35}
+.ib svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#omni{flex:1;height:34px;display:flex;align-items:center;gap:6px;background:var(--field);border-radius:17px;padding:0 6px 0 12px;border:1px solid transparent}
+#omni:focus-within{border-color:var(--v);background:var(--tb)}
+#lock{flex:none;color:var(--mut);display:grid}#lock svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}
+#addr{flex:1;height:100%;border:0;background:none;color:inherit;font:14px/1 inherit;font-family:inherit;outline:none;user-select:text}
+#star{width:28px;height:28px;font-size:17px;color:var(--mut)}#star.on{color:#e5a100}#star:hover{background:var(--hov)}
+#meter{flex:none;height:34px;display:flex;align-items:center;gap:8px;padding:0 10px 0 6px;border-radius:17px;background:var(--field);white-space:nowrap}
+#meter:hover{background:var(--hov)}
+#mg{font-weight:800;font-size:12px;color:#fff;border-radius:6px;padding:4px 6px;min-width:28px;text-align:center;background:#999}
+#mt{font-variant-numeric:tabular-nums}#mt small{color:var(--mut)}
+.gA{background:#1d7a44!important}.gB{background:#8a7a00!important}.gC{background:#a86400!important}.gD{background:#b5361a!important}
+#lite.on{color:#1d7a44;background:rgba(29,122,68,.14)}
+#zoom{font-size:12px;color:var(--mut);padding:0 6px;display:none}
+/* Bookmarks bar + find bar */
+#bm{height:30px;display:flex;align-items:center;gap:2px;padding:0 8px;overflow:hidden;white-space:nowrap}
+.bk{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;max-width:180px;flex:none}
+.bk:hover{background:var(--hov)}.bk img,.bk .ph{width:14px;height:14px;border-radius:3px}.bk span{overflow:hidden;text-overflow:ellipsis}
+#bm .hint{color:var(--mut);padding:0 6px}
+#find{display:none;height:30px;align-items:center;gap:6px;padding:0 8px}
+body.finding #bm{display:none}body.finding #find{display:flex}
+#fq{width:260px;height:24px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:inherit;padding:0 8px;font:inherit;user-select:text}
+#fc{color:var(--mut);min-width:60px}
+#pop{position:fixed;right:8px;top:84px;display:none}
+</style></head><body>
+<div id="strip"><div id="tabs" style="display:contents"></div><button id="plus" title="New tab (⌘T)" aria-label="New tab">+</button></div>
+<div id="tool">
+ <button class="ib" id="back" title="Back (⌘[)" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+ <button class="ib" id="fwd" title="Forward (⌘])" aria-label="Forward"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+ <button class="ib" id="rel" title="Reload (⌘R)" aria-label="Reload"><svg viewBox="0 0 24 24" id="relI"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+ <button class="ib" id="home" title="Home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></button>
+ <div id="omni"><span id="lock"></span><input id="addr" spellcheck="false" placeholder="Search GreenRank or type a URL" aria-label="Address and search bar"><span id="zoom"></span><button id="star" title="Bookmark this page (⌘D)" aria-label="Bookmark">☆</button></div>
+ <button id="meter" title="Carbon footprint of this page, measured live"><span id="mg">–</span><span id="mt">No page measured</span></button>
+ <button class="ib" id="lite" title="Lite mode: block images, video and web fonts to cut data and carbon" aria-label="Lite mode"><svg viewBox="0 0 24 24"><path d="M5 21c0-9 6-15 15-16-1 9-7 15-15 16z"/><path d="M5 21l8-8"/></svg></button>
+ <button class="ib" id="menu" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button>
+</div>
+<div id="bm"></div>
+<div id="find"><input id="fq" placeholder="Find in page" aria-label="Find in page"><span id="fc"></span>
+ <button class="ib" id="fp" aria-label="Previous match" style="width:26px;height:26px"><svg viewBox="0 0 24 24"><path d="M18 15l-6-6-6 6"/></svg></button>
+ <button class="ib" id="fn" aria-label="Next match" style="width:26px;height:26px"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+ <button class="ib" id="fx" aria-label="Close find" style="width:26px;height:26px"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<script>
+{
+const $=id=>document.getElementById(id), B=window.browser;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+if(!/Mac/.test(navigator.platform))document.body.classList.add('win');
+const gcls=g=>!g?'':g[0]==='A'?'gA':g==='B'?'gB':g==='C'?'gC':'gD';
+const LOCK='<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const LEAF='<svg viewBox="0 0 24 24" style="stroke:#1d7a44"><path d="M5 21c0-9 6-15 15-16-1 9-7 15-15 16z"/></svg>';
+const WARN='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16v.5"/></svg>';
+const fmtB=b=>b>=1e6?(b/1e6).toFixed(2)+' MB':Math.round(b/1e3)+' KB';
+let S=null,editing=false,drag=null;
+function display(u){if(!u)return'';if(u.startsWith('greenrank://newtab')){const q=new URL(u).searchParams.get('q');return q||''}return u}
+function render(s){
+  S=s;
+  $('tabs').innerHTML=s.tabs.map(t=>`<div class="tab ${t.id===s.activeId?'on':''}" data-id="${t.id}" draggable="true" title="${esc(t.title)}">
+    ${t.loading?'<span class="spin"></span>':t.favicon?`<img class="fi" src="${esc(t.favicon)}" alt="">`:'<span class="ph"></span>'}
+    <span class="tt">${esc(t.title||t.url)}</span>${t.grade?`<span class="gd ${gcls(t.grade)}">${esc(t.grade)}</span>`:''}
+    <button class="x" data-x="${t.id}" aria-label="Close tab">✕</button></div>`).join('');
+  const a=s.active;if(!a)return;
+  $('back').disabled=!a.canBack;$('fwd').disabled=!a.canFwd;
+  $('relI').innerHTML=a.loading?'<path d="M6 6l12 12M18 6L6 18"/>':'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>';
+  $('rel').title=a.loading?'Stop':'Reload (⌘R)';
+  if(!editing)$('addr').value=display(a.url);
+  $('lock').innerHTML=a.url.startsWith('https:')?LOCK:a.url.startsWith('greenrank:')?LEAF:a.url.startsWith('http:')?WARN:'';
+  $('star').textContent=a.bookmarked?'★':'☆';$('star').classList.toggle('on',a.bookmarked);
+  $('zoom').style.display=a.zoom?'inline':'none';$('zoom').textContent=Math.round(Math.pow(1.2,a.zoom)*100)+'%';
+  const c=a.carbon;
+  $('mg').className=gcls(c&&c.bytes?c.grade:null);$('mg').textContent=c&&c.bytes?c.grade:'–';
+  $('mt').innerHTML=c&&c.bytes?`${c.grams.toFixed(3)} g CO₂ <small>· ${fmtB(c.bytes)}${c.green===true?' · 🌱 green host':c.green===false?' · grey host':''}</small>`
+    :`<small>Session ${s.sessionGrams.toFixed(2)} g CO₂</small>`;
+  $('meter').title=c&&c.bytes?`Live footprint of ${c.host}: ${fmtB(c.bytes)} over ${c.requests} requests.\n${c.green===true?'Green host'+(c.hostedBy?' ('+c.hostedBy+')':''):c.green===false?'Host not verified green':'Checking host…'}\nThis browsing session: ${s.sessionGrams.toFixed(2)} g CO₂`:'Carbon footprint of this page, measured live';
+  $('lite').classList.toggle('on',!!s.lite);
+  $('bm').innerHTML=s.bookmarks.length?s.bookmarks.map(b=>`<button class="bk" data-url="${esc(b.url)}" title="${esc(b.url)}">${b.favicon?`<img src="${esc(b.favicon)}" alt="">`:'<span class="ph" style="background:var(--line)"></span>'}<span>${esc(b.title)}</span></button>`).join('')
+    :'<span class="hint">Bookmark pages with ★ or ⌘D to see them here.</span>';
+}
+B.on('state',render);
+B.on('focusOmnibox',()=>{$('addr').focus();$('addr').select()});
+B.on('openFind',()=>{document.body.classList.add('finding');$('fq').focus();$('fq').select()});
+B.on('found',r=>{$('fc').textContent=r.matches?`${r.activeMatchOrdinal} of ${r.matches}`:'No matches'});
+$('tabs').addEventListener('mousedown',e=>{const x=e.target.closest('[data-x]');const t=e.target.closest('.tab');if(!t)return;
+  if(e.button===1){B.act({type:'close',id:+t.dataset.id});return}
+  if(!x&&e.button===0)B.act({type:'activate',id:+t.dataset.id})});
+$('tabs').addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(x)B.act({type:'close',id:+x.dataset.x})});
+$('tabs').addEventListener('dragstart',e=>{const t=e.target.closest('.tab');if(t)drag=+t.dataset.id});
+$('tabs').addEventListener('dragover',e=>e.preventDefault());
+$('tabs').addEventListener('drop',e=>{e.preventDefault();const t=e.target.closest('.tab');if(!t||drag==null)return;const to=S.tabs.findIndex(x=>x.id===+t.dataset.id);B.act({type:'moveTab',id:drag,to});drag=null});
+$('strip').addEventListener('dblclick',e=>{if(e.target===$('strip'))B.act({type:'newTab'})});
+$('plus').onclick=()=>B.act({type:'newTab'});
+$('back').onclick=()=>B.act({type:'back'});$('fwd').onclick=()=>B.act({type:'forward'});
+$('rel').onclick=()=>B.act({type:S&&S.active&&S.active.loading?'stop':'reload'});
+$('home').onclick=()=>B.act({type:'home'});$('star').onclick=()=>B.act({type:'bookmark'});
+$('lite').onclick=()=>B.act({type:'lite',on:!(S&&S.lite)});$('menu').onclick=()=>B.act({type:'menu'});
+$('meter').onclick=()=>B.act({type:'newTab',url:'greenrank://history/'});
+$('addr').addEventListener('focus',()=>{editing=true;setTimeout(()=>$('addr').select(),0)});
+$('addr').addEventListener('blur',()=>{editing=false;if(S)render(S)});
+$('addr').addEventListener('keydown',e=>{if(e.key==='Enter'){B.act({type:'navigate',input:$('addr').value});editing=false;$('addr').blur();B.act({type:'focusPage'})}
+  else if(e.key==='Escape'){editing=false;if(S)render(S);$('addr').blur();B.act({type:'focusPage'})}});
+$('bm').addEventListener('click',e=>{const b=e.target.closest('.bk');if(b)B.act({type:'open',url:b.dataset.url,newTab:e.metaKey||e.ctrlKey})});
+$('bm').addEventListener('auxclick',e=>{const b=e.target.closest('.bk');if(b&&e.button===1)B.act({type:'open',url:b.dataset.url,newTab:true})});
+$('bm').addEventListener('contextmenu',e=>{const b=e.target.closest('.bk');if(b){e.preventDefault();B.act({type:'removeBookmark',url:b.dataset.url})}});
+const fnd=(fwd,next)=>B.act({type:'find',text:$('fq').value,forward:fwd,findNext:next});
+$('fq').addEventListener('input',()=>fnd(true,false));
+$('fq').addEventListener('keydown',e=>{if(e.key==='Enter')fnd(!e.shiftKey,true);if(e.key==='Escape')closeFind()});
+$('fn').onclick=()=>fnd(true,true);$('fp').onclick=()=>fnd(false,true);
+function closeFind(){document.body.classList.remove('finding');$('fc').textContent='';B.act({type:'stopFind'});B.act({type:'focusPage'})}
+$('fx').onclick=closeFind;
+}
+</script></body></html>

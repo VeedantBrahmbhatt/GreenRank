@@ -1,0 +1,9 @@
+{
+  "name": "greenrank-browser",
+  "productName": "GreenRank",
+  "version": "0.1.0",
+  "description": "A browser that measures every page's carbon footprint, with search ranked by relevance and carbon",
+  "main": "main.js",
+  "scripts": { "start": "electron ." },
+  "devDependencies": { "electron": "^45.6.1" }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "greenrank-mvp",
+  "version": "0.1.0",
+  "description": "Search re-ranked by relevance and website carbon footprint",
+  "main": "server.js",
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node server.js" }
+}

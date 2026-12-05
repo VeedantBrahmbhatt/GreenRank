@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GreenRank search</title>
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#111,#f3eeeb);--mut:light-dark(#5a5a5a,#b9aea8);--v:#ff4a1c;--line:light-dark(#e6e2e0,#3a2d28);--soft:light-dark(#f6f4f3,#1d1512)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif}
+header{background:var(--v);color:#111;padding:28px max(5vw,16px) 22px}
+.w{max-width:860px;margin:0 auto}
+h1{font:800 clamp(32px,5vw,48px)/1 "Sofia Sans Condensed","Arial Narrow",sans-serif;margin:0 0 6px}
+.tag{margin:0 0 16px;max-width:60ch}
+form{display:flex;gap:8px}
+input[type=search]{flex:1;font:17px inherit;font-family:inherit;padding:12px 14px;border:2px solid #111;border-radius:10px;background:#fff;color:#111;min-height:48px}
+button{font:600 16px "Instrument Sans",sans-serif;min-height:48px;padding:0 20px;border-radius:10px;border:2px solid #111;background:#111;color:#fff;cursor:pointer}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-top:14px;font-weight:600}
+input[type=range]{flex:1 1 200px;accent-color:#111;height:40px}
+.ctl .v{font-variant-numeric:tabular-nums;white-space:nowrap}
+main{padding:18px max(5vw,16px) 60px}
+.sum{display:flex;flex-wrap:wrap;gap:6px 22px;color:var(--mut);font-size:14px;padding:8px 0 14px;border-bottom:1px solid var(--line)}
+.sum b{color:var(--ink)}
+ol{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:14px;padding:16px 0;border-bottom:1px solid var(--line);background:var(--bg)}
+.badge{width:3.2em;height:3.2em;border-radius:10px;display:grid;place-items:center;font:800 20px "Sofia Sans Condensed",sans-serif;color:#fff;background:#999}
+.gA{background:#1d7a44}.gB{background:#8a7a00}.gC{background:#a86400}.gD{background:#b5361a}.gQ{background:var(--soft);color:var(--mut)}
+.pend{animation:p 1s ease-in-out infinite alternate}@keyframes p{to{opacity:.4}}
+li a{font-size:18px;font-weight:600;color:var(--ink);text-decoration:none}li a:hover{color:var(--v);text-decoration:underline}
+.u{font-size:13px;color:#1d7a44;overflow-wrap:anywhere}
+.s{margin:4px 0;max-width:70ch}
+.m{font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 14px}
+.m span{white-space:nowrap}
+.mv{font-weight:600}.up{color:#1d7a44}.dn{color:#b5361a}
+.empty{padding:40px 0;color:var(--mut)}
+details{margin-top:30px;color:var(--mut);font-size:14px}summary{cursor:pointer;font-weight:600;color:var(--ink);min-height:32px}
+:focus-visible{outline:3px solid #111;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.pend{animation:none}}
+</style></head><body>
+<header><div class="w">
+<h1>GreenRank</h1>
+<p class="tag">Web search that weighs every result's carbon footprint next to its relevance.</p>
+<form id="f"><input type="search" id="q" placeholder="Search the web" aria-label="Search" autofocus><button>Search</button></form>
+<div class="ctl"><label for="a">Relevance</label><input type="range" id="a" min="0" max="1" step="0.05" value="0.6"><label for="a">Low carbon</label><span class="v" id="av"></span>
+<label style="font-weight:600"><input type="checkbox" id="go"> Green hosts only</label></div>
+</div></header>
+<main><div class="w">
+<div class="sum" id="sum"></div>
+<ol id="out"><li class="empty" style="display:block">Try "solar panels", "vegan recipes" or "learn python".</li></ol>
+<details><summary>How the score works</summary>
+<p>Each page is downloaded and its HTML plus linked scripts, styles, images and fonts are added up. The Green Web Foundation tells us if the host runs on green energy. Grams of CO₂ per visit = GB × (0.300 kWh/GB, minus 0.055 for a green host) × 494 g/kWh, a simplified Sustainable Web Design v4 model. Grades use the SWD bands (A+ ≤ 0.04 g … F > 0.36 g).</p>
+<p>Score = α × relevance + (1 − α) × e<sup>−grams/0.25</sup>. Relevance comes from the search engine's order. Pages we can't measure get a neutral carbon score of 0.3. These are estimates, not audits.</p>
+</details>
+</div></main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let R=[],run=0;
+try{const s=localStorage.getItem('gr-alpha');if(s)$('a').value=s}catch(e){}
+const alpha=()=>+$('a').value;
+const cs=r=>r.c&&r.c.ok?Math.exp(-r.c.grams/0.25):0.3;
+const cls=g=>!g?'gQ':g[0]==='A'?'gA':g==='B'?'gB':g==='C'?'gC':'gD';
+function render(){
+  $('av').textContent='α '+alpha().toFixed(2);
+  const a=alpha();
+  for(const r of R)r.score=a*r.rel+(1-a)*cs(r);
+  let L=[...R].sort((x,y)=>y.score-x.score);
+  if($('go').checked)L=L.filter(r=>r.c&&r.c.green===true);
+  const prev=new Map([...$('out').children].map(li=>[li.dataset.u,li.getBoundingClientRect().top]));
+  $('out').innerHTML=L.map((r,i)=>{const c=r.c,mv=r.i-i,g=c&&c.ok?c.grade:null;
+    const meta=!c?'<span>measuring…</span>':!c.ok?'<span>could not measure this page</span>':
+      `<span>${c.grams.toFixed(3)} g CO₂ per visit</span><span>${(c.bytes/1e6).toFixed(2)} MB</span>`;
+    const host=c&&c.green===true?`<span>🌱 green host${c.hostedBy?' · '+esc(c.hostedBy):''}</span>`:c&&c.green===false?'<span>host not verified green</span>':'';
+    return `<li data-u="${esc(r.url)}"><div class="badge ${cls(g)}${c?'':' pend'}" title="Carbon grade">${c?(g||'?'):'…'}</div><div>
+      <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a><div class="u">${esc(r.url)}</div>
+      <p class="s">${esc(r.snippet)}</p>
+      <div class="m">${meta}${host}<span class="mv ${mv>0?'up':mv<0?'dn':''}">${mv>0?'▲ '+mv:mv<0?'▼ '+(-mv):'same rank'}</span><span>score ${r.score.toFixed(2)}</span><span>${esc(r.source)}</span></div></div></li>`}).join('')
+    ||'<li class="empty" style="display:block">No results'+($('go').checked?' on verified green hosts yet.':'.')+'</li>';
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const li of $('out').children){const t=prev.get(li.dataset.u);if(t==null)continue;const d=t-li.getBoundingClientRect().top;if(d)li.animate([{transform:`translateY(${d}px)`},{transform:'none'}],{duration:350,easing:'ease-out'})}
+  const m=R.filter(r=>r.c&&r.c.ok),top=n=>L.slice(0,n).filter(r=>r.c&&r.c.ok),avg=a=>a.length?a.reduce((s,r)=>s+r.c.grams,0)/a.length:0;
+  const base=[...R].sort((x,y)=>x.i-y.i).slice(0,5).filter(r=>r.c&&r.c.ok),t5=top(5);
+  $('sum').innerHTML=R.length?`<span><b>${R.length}</b> results</span><span><b>${m.length}</b> measured</span><span><b>${R.filter(r=>r.c&&r.c.green).length}</b> on green hosts</span>`+
+    (base.length&&t5.length?`<span>Top 5 average: <b>${avg(t5).toFixed(3)} g</b> vs <b>${avg(base).toFixed(3)} g</b> ranked by relevance only</span>`:''):'';
+}
+async function go(q){
+  const id=++run;R=[];$('sum').textContent='Searching…';$('out').innerHTML='';
+  history.replaceState(null,'','?q='+encodeURIComponent(q));
+  let j;try{j=await fetch('/api/search?q='+encodeURIComponent(q)).then(r=>r.json())}catch(e){$('sum').textContent='Search failed. Is the server running?';return}
+  if(id!==run)return;
+  R=j.results.map((r,i)=>({...r,i,c:null}));render();
+  let k=0;const next=async()=>{while(k<R.length&&id===run){const r=R[k++];
+    try{r.c=await fetch('/api/carbon?url='+encodeURIComponent(r.url)).then(x=>x.json())}catch(e){r.c={ok:false}}
+    if(id===run)render()}};
+  await Promise.all([next(),next(),next(),next(),next(),next()]);
+}
+$('f').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(q)go(q)});
+$('a').addEventListener('input',()=>{try{localStorage.setItem('gr-alpha',$('a').value)}catch(e){}render()});
+$('go').addEventListener('change',render);
+const q0=new URLSearchParams(location.search).get('q');if(q0){$('q').value=q0;go(q0)}else render();
+}
+</script></body></html>

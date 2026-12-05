@@ -1,0 +1,16 @@
+:root{color-scheme:light dark;--bg:light-dark(#fff,#151210);--ink:light-dark(#141414,#f1ece9);--mut:light-dark(#5d5d5d,#b3a9a3);--v:#ff4a1c;--line:light-dark(#e6e2e0,#3a2f2a);--soft:light-dark(#f6f4f3,#1f1916)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+.w{max-width:860px;margin:0 auto;padding:0 20px}
+h1,h2{font-family:"Avenir Next Condensed","Arial Narrow",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0 0 .3em}
+a{color:inherit}
+button,input,select{font:inherit;color:inherit}
+button{min-height:40px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--bg);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}
+input[type=search],input[type=text],input[type=password]{min-height:46px;padding:0 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--soft);font-size:16px}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--v);outline-offset:2px}
+.badge{display:grid;place-items:center;width:46px;height:46px;border-radius:10px;font-weight:800;font-size:18px;color:#fff;background:#aaa;flex:none}
+.gA{background:#1d7a44}.gB{background:#8a7a00}.gC{background:#a86400}.gD{background:#b5361a}.gQ{background:var(--soft);color:var(--mut)}
+.mut{color:var(--mut)}.sm{font-size:13px}
+.pend{animation:p 1s ease-in-out infinite alternate}@keyframes p{to{opacity:.4}}
+@media(prefers-reduced-motion:reduce){.pend{animation:none}}
