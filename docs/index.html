@@ -416,6 +416,7 @@ document.addEventListener('keydown',e=>{
 for(const t of tabs)load(t);
 const sp=new URLSearchParams(location.search),q0=sp.get('q'),u0=sp.get('url');
 if(q0)newTab(searchUrl(q0));else if(u0&&isExt(u0))newTab(u0);else if(!tabs.length)newTab();
+if(q0||u0)try{window.history.replaceState(null,'',location.pathname)}catch(e){}
 if(!tab(activeId))activeId=tabs[0].id;
 show();chrome();
 }
