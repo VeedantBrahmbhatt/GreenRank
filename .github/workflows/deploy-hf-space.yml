@@ -1,0 +1,39 @@
+name: Deploy server to Hugging Face Space
+
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/deploy-hf-space.yml']
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test
+        working-directory: web
+        run: npm ci && npm test
+      - name: Push web/ to the Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          if [ -z "$HF_TOKEN" ] || [ -z "$HF_SPACE" ]; then
+            echo "::error::Add the HF_TOKEN secret and HF_SPACE variable (for example yourname/greenrank) in the repo settings."
+            exit 1
+          fi
+          rm -rf /tmp/space && mkdir /tmp/space
+          cp -r web/. /tmp/space/
+          rm -rf /tmp/space/node_modules /tmp/space/space
+          cp web/space/README.md /tmp/space/README.md
+          cd /tmp/space
+          git init -q -b main
+          git config user.name "GreenRank deploy"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "Deploy ${GITHUB_SHA::7} from GitHub"
+          git push --force "https://${HF_SPACE%%/*}:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" main

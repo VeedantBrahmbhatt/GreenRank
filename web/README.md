@@ -13,7 +13,11 @@ npm start
 
 Open `http://localhost:3000` for the website. The Streamable HTTP MCP endpoint is `http://localhost:3000/mcp`. Run `npm test` to check MCP discovery, ranking and invalid inputs against local fixtures.
 
-GreenRank uses Marginalia and Wikipedia by default. Set `BRAVE_API_KEY` on the server to use Brave Search, or set `MARGINALIA_KEY` to use your own Marginalia key.
+GreenRank uses Hacker News, Wikipedia and Marginalia by default, and favours recent stories over old ones. Set `BRAVE_API_KEY` on the server to use Brave Search, or set `MARGINALIA_KEY` to use your own Marginalia key.
+
+## Host on Hugging Face Spaces
+
+`web/Dockerfile` runs the server on port 7860, and `.github/workflows/deploy-hf-space.yml` pushes `web/` to a Docker Space on every push to `main`. One-time setup: create a Docker Space, create a Hugging Face access token with write access, then in this GitHub repo add the secret `HF_TOKEN` and the variable `HF_SPACE` (for example `yourname/greenrank`). Search keys go in the Space's own secrets, never in the repo.
 
 ## Add GreenRank to ChatGPT
 
