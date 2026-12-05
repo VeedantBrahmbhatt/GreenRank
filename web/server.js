@@ -1,6 +1,6 @@
 // GreenRank: live search re-ranked by relevance + website carbon footprint.
 // Run: npm ci && npm start  ->  http://localhost:3000
-// Optional: BRAVE_API_KEY=... for full web results (otherwise Marginalia + Wikipedia, no key).
+// Optional: BRAVE_API_KEY=... for full web results (otherwise Hacker News + Wikipedia + Marginalia, no key).
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -35,18 +35,42 @@ async function wikipedia(q) {
   return (j.query?.search || []).map(x => ({ url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(x.title.replace(/ /g, '_')),
     title: x.title + ' - Wikipedia', snippet: strip(x.snippet), source: 'Wikipedia' }));
 }
-const strip = s => s.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#0?39;/g, "'");
+async function hackerNews(q, sinceSeconds, count) {
+  const filter = sinceSeconds ? `&numericFilters=created_at_i>${sinceSeconds}` : '';
+  const r = await fetch(`https://hn.algolia.com/api/v1/search?tags=story&hitsPerPage=${count}&query=${encodeURIComponent(q)}${filter}`, {
+    headers: { 'user-agent': UA }, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error('hn ' + r.status);
+  const j = await r.json();
+  return (j.hits || []).filter(h => h.url && h.points > 2).map(h => ({ url: h.url, title: strip(h.title || h.url),
+    snippet: `${h.points} points on Hacker News`, source: 'Hacker News', date: h.created_at_i * 1000 }));
+}
+const strip = s => String(s || '').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#0?39;/g, "'");
+
+const DAY = 864e5;
+// Relevance from provider order, then favour fresh stories: a dated item keeps 50% of its weight plus up to
+// 50% more that decays over about a year. Undated reference pages (Wikipedia, Marginalia, Brave) keep 85%.
+function rankByRelevanceAndRecency(items, now = Date.now()) {
+  const list = items.slice(0, 24), n = list.length;
+  const scored = list.map((x, i) => {
+    const base = n ? 1 - i / n : 0;
+    const rel = x.date ? base * (0.5 + 0.5 * Math.exp(-(now - x.date) / DAY / 365)) : base * 0.85;
+    return { ...x, rel };
+  }).sort((a, b) => b.rel - a.rel);
+  const top = scored[0]?.rel || 1;
+  return scored.map(x => ({ ...x, rel: x.rel / top }));
+}
 
 async function search(q) {
-  const lists = process.env.BRAVE_API_KEY
-    ? [await braveSearch(q).catch(() => [])]
-    : (await Promise.allSettled([marginalia(q), wikipedia(q)])).map(p => p.status === 'fulfilled' ? p.value : []);
+  const since = Math.floor(Date.now() / 1000) - 548 * 86400; // last 18 months
+  const providers = process.env.BRAVE_API_KEY
+    ? [braveSearch(q), hackerNews(q, since, 10)]
+    : [hackerNews(q, since, 16), wikipedia(q), marginalia(q), hackerNews(q, 0, 6)];
+  const lists = (await Promise.allSettled(providers)).map(p => p.status === 'fulfilled' ? p.value : []);
   if (process.env.BRAVE_API_KEY && !lists[0].length) lists.push(await wikipedia(q).catch(() => []));
-  // Interleave lists, dedupe by URL, relevance = 1 - rank/N (provider order is the relevance signal).
+  // Interleave lists, dedupe by URL; provider order is the relevance signal.
   const seen = new Set(), out = [];
   for (let i = 0; i < 20; i++) for (const l of lists) { const x = l[i]; if (x && !seen.has(x.url)) { seen.add(x.url); out.push(x); } }
-  const n = out.length;
-  return out.slice(0, 20).map((x, i) => ({ ...x, rel: n ? 1 - i / n : 0 }));
+  return rankByRelevanceAndRecency(out);
 }
 
 // ---------- Carbon estimate (Sustainable Web Design model v4, simplified) ----------
@@ -132,7 +156,7 @@ function createServer(greenrank = { search, carbon }) {
       }
       if (u.pathname === '/api/search') {
         const q = (u.searchParams.get('q') || '').slice(0, 200).trim();
-        return send(res, 200, { q, provider: process.env.BRAVE_API_KEY ? 'Brave' : 'Marginalia + Wikipedia', results: q ? await greenrank.search(q) : [] });
+        return send(res, 200, { q, provider: process.env.BRAVE_API_KEY ? 'Brave + Hacker News' : 'Hacker News + Wikipedia + Marginalia', results: q ? await greenrank.search(q) : [] });
       }
       if (u.pathname === '/api/carbon') return send(res, 200, await greenrank.carbon(u.searchParams.get('url') || ''));
       if (u.pathname === '/health') return send(res, 200, { ok: true });
@@ -149,4 +173,4 @@ if (require.main === module) {
   createServer().listen(PORT, () => console.log(`GreenRank on http://localhost:${PORT} (MCP: /mcp)`));
 }
 
-module.exports = { createServer };
+module.exports = { createServer, rankByRelevanceAndRecency };
