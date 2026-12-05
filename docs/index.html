@@ -96,7 +96,7 @@ details.why{margin:6px 0 30px;font-size:14px;color:var(--mut)}details.why summar
 .reader{padding-top:26px;padding-bottom:60px;font:18px/1.7 Newsreader,Georgia,serif;color:#24302a;max-width:720px}
 .reader h1{font-size:clamp(30px,4vw,44px);line-height:1.1;margin:10px 0 18px;color:#17241e}
 .reader h2,.reader h3{font-family:Newsreader,Georgia,serif;font-weight:500;line-height:1.2;margin:1.4em 0 .4em}
-.reader img{max-width:100%;height:auto;border-radius:10px}.reader a{color:var(--leaf)}
+.reader{overflow-wrap:anywhere}.reader *{max-width:100%}.reader img{max-width:100%;height:auto;border-radius:10px}.reader a{color:var(--leaf)}
 .reader pre{overflow-x:auto;background:var(--field);padding:12px;border-radius:10px;font-size:14px}.reader code{font-size:.9em}
 .reader table{border-collapse:collapse;display:block;overflow-x:auto;font-size:15px}.reader td,.reader th{border:1px solid var(--line);padding:6px 8px}
 .reader .site{font:13px Inter,system-ui,sans-serif}.rload{color:var(--mut);font:16px Inter,system-ui,sans-serif}
@@ -256,6 +256,7 @@ function load(t){
         p.querySelector('.rb').textContent=` (${Math.max(1,Math.round(r.bytes/1024))} KB${settings.mode==='greenest'?', images off in Eco Mode':''})`;
         const html=window.marked?marked.parse(r.md):'<pre>'+esc(r.md)+'</pre>';
         art.innerHTML=`<div class="site"><img src="${esc(fav(url))}" alt="">${esc(host)}</div><h1 class="serif">${esc(r.title)}</h1>`+(window.DOMPurify?DOMPurify.sanitize(html):esc(r.md));
+        const h1s=art.querySelectorAll('h1');if(h1s[1]&&h1s[1].textContent.trim()===r.title.trim())h1s[1].remove();
         for(const a of art.querySelectorAll('a[href]')){try{a.href=new URL(a.getAttribute('href'),url).href}catch(e){a.removeAttribute('href')}}
         for(const img of art.querySelectorAll('img')){if(img.closest('.site'))continue;
           if(settings.mode==='greenest'){const s=document.createElement('span');s.className='noimg';s.textContent=img.alt?'Image: '+img.alt:'Image hidden';img.replaceWith(s)}
