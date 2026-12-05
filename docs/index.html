@@ -204,7 +204,7 @@ const FRAMEABLE=/(^|\.)(wikipedia\.org|wikimedia\.org|wiktionary\.org|lowtechmag
 const readerC=new Map();
 function reader(url){
   if(readerC.has(url))return readerC.get(url);
-  const p=fetch('https://r.jina.ai/'+url,{headers:{'X-Return-Format':'markdown'},signal:T(30000)}).then(r=>{if(!r.ok)throw new Error('reader '+r.status);return r.text()}).then(txt=>{
+  const p=fetch('https://r.jina.ai/'+url,{headers:{'X-Return-Format':'markdown','X-Remove-Selector':'header,nav,footer,aside,[role=navigation],[role=banner],.cookie,#cookie-banner'},signal:T(30000)}).then(r=>{if(!r.ok)throw new Error('reader '+r.status);return r.text()}).then(txt=>{
     const title=(txt.match(/^Title:\s*(.*)$/m)||[])[1]||hostOf(url);
     const i=txt.indexOf('Markdown Content:');const md=i>=0?txt.slice(i+17):txt;
     return {title,md,bytes:new Blob([txt]).size};
@@ -256,7 +256,7 @@ function load(t){
         p.querySelector('.rb').textContent=` (${Math.max(1,Math.round(r.bytes/1024))} KB${settings.mode==='greenest'?', images off in Eco Mode':''})`;
         const html=window.marked?marked.parse(r.md):'<pre>'+esc(r.md)+'</pre>';
         art.innerHTML=`<div class="site"><img src="${esc(fav(url))}" alt="">${esc(host)}</div><h1 class="serif">${esc(r.title)}</h1>`+(window.DOMPurify?DOMPurify.sanitize(html):esc(r.md));
-        const h1s=art.querySelectorAll('h1');if(h1s[1]&&h1s[1].textContent.trim()===r.title.trim())h1s[1].remove();
+        const h1s=art.querySelectorAll('h1');const norm=x=>x.toLowerCase().replace(/\W+/g,'');if(h1s[1]&&(norm(r.title).includes(norm(h1s[1].textContent))||norm(h1s[1].textContent).includes(norm(r.title))))h1s[1].remove();
         for(const a of art.querySelectorAll('a[href]')){try{a.href=new URL(a.getAttribute('href'),url).href}catch(e){a.removeAttribute('href')}}
         for(const img of art.querySelectorAll('img')){if(img.closest('.site'))continue;
           if(settings.mode==='greenest'){const s=document.createElement('span');s.className='noimg';s.textContent=img.alt?'Image: '+img.alt:'Image hidden';img.replaceWith(s)}
